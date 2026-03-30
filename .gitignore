@@ -1,0 +1,14 @@
+# .gitignore for preprocessing repository
+# Exclude Python virtual environments
+.venv/
+# Exclude IDE files
+.idea/
+# Exclude compiled Python files
+__pycache__/
+*.pyc
+# Exclude output directory (generated files)
+output/
+# Exclude temporary files
+*.log
+# Exclude environment files
+.env

@@ -1,0 +1,7 @@
+pymupdf
+opencv-python
+numpy
+paddleocr
+paddlepaddle
+pandas
+openpyxl

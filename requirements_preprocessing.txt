@@ -1,0 +1,10 @@
+# Dipendenze per il modulo di preprocessing standalone
+# NON include dipendenze OCR (doctr models), LLM o Excel
+
+torch
+torchvision
+python-doctr[torch]
+opencv-python
+pillow
+deskew
+pyzbar
