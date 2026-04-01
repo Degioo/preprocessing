@@ -1,10 +1,8 @@
-"""
-pipeline_only.py
-----------------
-Pipeline di solo preprocessing per ricette cannabis.
+# pipeline_only.py
+# ----------------
+"""Pipeline di solo preprocessing per ricette cannabis.
 Esegue: caricamento PDF -> deskew -> barcode scan -> label crop -> salvataggio immagini -> export PDF.
-Aggiunge: lookup Excel esistente, aggiunta colonne, salvataggio Excel singolo per ricetta.
-Nessuna dipendenza da OCR o LLM.
+Nessuna dipendenza da OCR, LLM o Excel.
 """
 
 import os
@@ -12,11 +10,10 @@ import time
 import logging
 import cv2
 from pathlib import Path
-from typing import Union, Optional
+from typing import Union, List
 
 from core.preprocessing import PDFProcessor, ImageEnhancer, BarcodeScanner, LabelCropper
 from core.postprocessing import PDFExporter
-from core.excel_formatter import ExcelFormatter
 
 logger = logging.getLogger("PreprocessingPipeline")
 
@@ -26,17 +23,14 @@ def run_preprocessing(
     output_dir: Union[str, Path],
     barcode_model_path: str = "barcode_model.pth",
     crop_model_path: str = "crop_model.pth",
-    excel_path: Optional[Union[str, Path]] = None,
-):
-    """
-    Esegue il preprocessing su tutti i PDF in `input_dir`.
+) -> List[Path]:
+    """Esegue il preprocessing su tutti i PDF in `input_dir`.
 
     Args:
-        input_dir:          Cartella contenente i PDF da processare.
-        output_dir:         Cartella di output (verrà creata se non esiste).
+        input_dir: Cartella contenente i PDF da processare.
+        output_dir: Cartella di output (verrà creata se non esiste).
         barcode_model_path: Path al file .pth del modello barcode CNN.
-        crop_model_path:    Path al file .pth del modello crop CNN.
-        excel_path:         Path al file Excel esistente da formattare e arricchire.
+        crop_model_path: Path al file .pth del modello crop CNN.
 
     Returns:
         Lista dei Path delle immagini PNG salvate.
@@ -47,9 +41,8 @@ def run_preprocessing(
     output_dir = Path(output_dir)
     images_dir = output_dir / "images"
     final_pdfs_dir = output_dir / "final_pdfs"
-    excel_out_dir = output_dir / "excel"
 
-    for d in [input_dir, images_dir, final_pdfs_dir, excel_out_dir]:
+    for d in [input_dir, images_dir, final_pdfs_dir]:
         d.mkdir(parents=True, exist_ok=True)
 
     # --- Inizializzazione modelli ---
@@ -59,10 +52,6 @@ def run_preprocessing(
     barcode_scanner = BarcodeScanner(model_path=barcode_model_path)
     cropper = LabelCropper(model_path=crop_model_path)
     pdf_exporter = PDFExporter()
-
-    # --- Caricamento Excel ---
-    excel_formatter = ExcelFormatter(excel_path)
-    logger.info(f"[*] Excel caricato da: {Path(excel_path).resolve()}")
 
     # --- Raccolta PDF ---
     pdf_files = list(input_dir.rglob("*.pdf"))
@@ -92,9 +81,7 @@ def run_preprocessing(
                 angle = enhancer.get_deskew_angle(page_img)
                 deskewed = enhancer.apply_deskew(page_img, angle)
                 logger.info(
-                    f"          Angolo deskew: {angle:.2f}°"
-                    if angle
-                    else "          Deskew: non necessario"
+                    f"          Angolo deskew: {angle:.2f}°" if angle else "          Deskew: non necessario"
                 )
 
                 # 2. Barcode scan
@@ -118,28 +105,12 @@ def run_preprocessing(
                 cv2.imwrite(str(crop_path), bgr_cropped, [cv2.IMWRITE_PNG_COMPRESSION, 1])
                 logger.info(f"          Label crop salvato: {crop_name}")
 
-                # 5. Excel: aggiorna solo il campo LINK nel master in-memory
-                if barcode_str != "undefined" and excel_formatter:
-                    single_pdf_path = final_pdfs_dir / f"{barcode_str}_{pdf_path.stem}_p{page_num}.pdf"
-                    pdf_link = str(single_pdf_path.resolve())
-                    excel_formatter.update_row_field(barcode_str, "LINK", pdf_link)
-                    logger.info(f"          LINK aggiornato nel master per barcode {barcode_str}")
-                else:
-                    logger.warning(
-                        f"          [!] Barcode non trovato per {pdf_path.name} p{page_num}."
-                    )
-
         except Exception as e:
             logger.error(f"[!] Errore su {pdf_path.name}: {e}", exc_info=True)
 
     # --- Export PDF batch residui (immagini non ancora convertite) ---
     logger.info("\n[*] Conversione immagini in PDF finali...")
     pdf_exporter.images_to_pdfs(saved_images, final_pdfs_dir)
-
-    # --- Salva Excel master aggiornato ---
-    master_path = excel_out_dir / "master.xlsx"
-    excel_formatter.save_master(master_path)
-    logger.info(f"[+] Excel master salvato: {master_path}")
 
     total_time = time.time() - start_time
     logger.info(f"\n[DONE] Preprocessing completato in {total_time:.1f}s")

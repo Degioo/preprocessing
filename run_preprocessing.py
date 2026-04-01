@@ -1,30 +1,23 @@
 """
 run_preprocessing.py
 --------------------
-Entry point da riga di comando per il modulo di preprocessing standalone.
+Entry point for the preprocessing standalone script.
 
-La cartella --input può avere QUALSIASI struttura e qualsiasi nome di file:
-  - Tutti i PDF trovati ricorsivamente vengono processati.
-  - Il primo file .xlsx/.xls trovato viene usato come Excel di riferimento.
+Usage:
+    python run_preprocessing.py [--input INPUT_DIR] [--output OUTPUT_DIR]
+    [--barcode-model BARCODE_MODEL] [--crop-model CROP_MODEL]
 
-Uso:
-    python run_preprocessing.py
-    python run_preprocessing.py --input mia_cartella_input --output output
-    python run_preprocessing.py --input input --excel percorso/specifico.xlsx
-
-Output:
-    - output/images/      -> PNG deskewati + label crop
-    - output/final_pdfs/  -> PDF ricostruiti
-    - output/excel/       -> <barcode>.xlsx per ogni ricetta + master.xlsx
+The script processes all PDFs found recursively under the input directory,
+applies deskew, barcode scanning and label cropping, and writes the
+resulting images and PDFs to the output directory.
 """
 
 import argparse
 import logging
 import sys
 from pathlib import Path
-from typing import Optional
 
-# Configura logging
+# Configure logging
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
@@ -43,16 +36,6 @@ logging.getLogger().addHandler(file_handler)
 
 logger = logging.getLogger("run_preprocessing")
 
-
-def find_excel_in_dir(folder: Path) -> Optional[Path]:
-    """Cerca ricorsivamente il primo .xlsx/.xls nella cartella (qualsiasi nome)."""
-    for ext in ("*.xlsx", "*.xls"):
-        found = sorted(folder.rglob(ext))
-        if found:
-            return found[0]
-    return None
-
-
 def parse_args():
     parser = argparse.ArgumentParser(
         description="Preprocessing ricette cannabis: struttura input libera."
@@ -60,27 +43,22 @@ def parse_args():
     parser.add_argument(
         "--input", "-i",
         default="input",
-        help="Cartella di input (qualsiasi struttura/nomi, default: input/)",
+        help="Cartella di input (default: input/)"
     )
     parser.add_argument(
         "--output", "-o",
         default="output",
-        help="Cartella di output (default: output/)",
-    )
-    parser.add_argument(
-        "--excel", "-e",
-        default=None,
-        help="Path esplicito al file Excel. Se omesso, viene trovato automaticamente.",
+        help="Cartella di output (default: output/)"
     )
     parser.add_argument(
         "--barcode-model",
         default="barcode_model.pth",
-        help="Path al modello CNN barcode (default: barcode_model.pth)",
+        help="Path al modello CNN barcode (default: barcode_model.pth)"
     )
     parser.add_argument(
         "--crop-model",
         default="crop_model.pth",
-        help="Path al modello CNN crop (default: crop_model.pth)",
+        help="Path al modello CNN crop (default: crop_model.pth)"
     )
     return parser.parse_args()
 
@@ -89,24 +67,13 @@ def main():
     args = parse_args()
     input_dir = Path(args.input)
 
-    # Auto-rilevamento Excel
-    if args.excel:
-        excel_path = Path(args.excel)
-    else:
-        excel_path = find_excel_in_dir(input_dir)
-        if excel_path:
-            logger.info(f"[Auto] Excel trovato: {excel_path}")
-        else:
-            logger.warning("[!] Nessun file Excel trovato in input. Procedo senza Excel.")
-
     logger.info("=" * 60)
     logger.info("  Preprocessing Ricette Cannabis - Modalità Standalone")
     logger.info("=" * 60)
-    logger.info(f"  Input:         {input_dir.resolve()}")
-    logger.info(f"  Output:        {Path(args.output).resolve()}")
-    logger.info(f"  Excel input:   {excel_path.resolve() if excel_path else 'nessuno'}")
+    logger.info(f"  Input:  {input_dir.resolve()}")
+    logger.info(f"  Output: {Path(args.output).resolve()}")
     logger.info(f"  Barcode model: {args.barcode_model}")
-    logger.info(f"  Crop model:    {args.crop_model}")
+    logger.info(f"  Crop model: {args.crop_model}")
     logger.info("=" * 60)
 
     from pipeline_only import run_preprocessing
@@ -116,15 +83,13 @@ def main():
         output_dir=args.output,
         barcode_model_path=args.barcode_model,
         crop_model_path=args.crop_model,
-        excel_path=excel_path,
     )
 
     if saved:
         logger.info(f"\n[OK] {len(saved)} immagini elaborate.")
-        logger.info(f"     Excel in: {Path(args.output) / 'excel'}")
+        logger.info(f"     Output images: {Path(args.output) / 'images'}")
     else:
         logger.warning("\n[!] Nessuna immagine prodotta. Controlla la cartella input.")
-
 
 if __name__ == "__main__":
     main()

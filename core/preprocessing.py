@@ -75,6 +75,15 @@ class ImageEnhancer:
                              borderMode=cv2.BORDER_CONSTANT, 
                              borderValue=(255, 255, 255))
 
+    @staticmethod
+    def deskew_image(cv_img):
+        """Convenience method to compute angle and apply deskew in one step.
+        Returns the deskewed image (or original if no significant angle).
+        """
+        angle = ImageEnhancer.get_deskew_angle(cv_img)
+        return ImageEnhancer.apply_deskew(cv_img, angle)
+
+
 class BarcodeScanner:
     def __init__(self, model_path="barcode_model.pth"):
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
